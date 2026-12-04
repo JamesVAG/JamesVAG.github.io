@@ -909,6 +909,7 @@
           <div class="k15-nums"><div class="k15-num"><span id="btc15KObjLbl">Objetivo</span><b id="btc15KObj">—</b></div><div class="k15-num"><span>Ahora <em id="btc15KDiff"></em></span><b id="btc15KNow">—</b></div></div>
           <div class="btc15-elite" id="btc15Elite"><div class="btc15-elite-head">🧠 ANALIZADOR ÉLITE <span>análisis propio del mercado · no usa el % de Kalshi</span></div><div class="btc15-elite-call" id="btc15EliteCall">Analizando el mercado…</div><div class="btc15-elite-sub" id="btc15EliteSub"></div><div class="btc15-elite-obj" id="btc15EliteObj"></div><div class="btc15-elite-rows" id="btc15EliteRows"></div></div>
           <div class="btc15-hzs" id="btc15HzStrip"><div class="btc15-hzs-head">⏱ ¿PARA DÓNDE VA? · ÉLITE</div><div class="btc15-hzs-grid" id="btc15HzGrid"><div class="btc15-hzs-chip"><span>10s</span><b>···</b></div><div class="btc15-hzs-chip"><span>30s</span><b>···</b></div><div class="btc15-hzs-chip"><span>1m</span><b>···</b></div><div class="btc15-hzs-chip"><span>2m</span><b>···</b></div><div class="btc15-hzs-chip"><span>3m</span><b>···</b></div><div class="btc15-hzs-chip"><span>4m</span><b>···</b></div><div class="btc15-hzs-chip"><span>5m</span><b>···</b></div><div class="btc15-hzs-chip"><span>10m</span><b>···</b></div><div class="btc15-hzs-chip"><span>15m</span><b>···</b></div></div></div>
+          <div class="btc15-fomo" id="btc15Fomo"><div class="btc15-fomo-head">🔥 MARCADOR FOMO · TRADE</div><div class="btc15-fomo-main" id="btc15FomoMain">···</div><div class="btc15-fomo-bar"><div class="btc15-fomo-fill" id="btc15FomoFill"></div></div><div class="btc15-fomo-sub" id="btc15FomoSub">midiendo el mercado…</div></div>
           <div class="btc15-verdict" id="btc15Verdict">Cargando…</div>
           <div class="btc15-prob" id="btc15Prob">--%</div>
           <div class="btc15-badge" id="btc15Badge"></div>
@@ -1120,6 +1121,12 @@
 #view-btc .btc15-hzs-chip b { display:block; font-size:.92rem; margin-top:2px; color:#fff; font-variant-numeric:tabular-nums; }
 #view-btc .btc15-hzs-chip b.up { color:#22c55e; }
 #view-btc .btc15-hzs-chip b.down { color:#ef4444; }
+#view-btc .btc15-fomo { order:2; margin:6px 0 4px; background:linear-gradient(180deg,#1e1f2c,#14141f); border:1px solid #34354a; border-radius:12px; padding:10px 12px; }
+#view-btc .btc15-fomo-head { font-weight:900; color:#fff; font-size:.9rem; letter-spacing:.05em; margin-bottom:6px; }
+#view-btc .btc15-fomo-main { font-size:1.3rem; font-weight:900; color:#fff; font-variant-numeric:tabular-nums; }
+#view-btc .btc15-fomo-bar { height:10px; background:#101018; border:1px solid #2c2d3d; border-radius:6px; margin:8px 0 6px; overflow:hidden; }
+#view-btc .btc15-fomo-fill { height:100%; width:0%; border-radius:6px; transition:width .5s ease; }
+#view-btc .btc15-fomo-sub { font-size:.78rem; color:#9aa0b4; font-weight:700; }
 #view-btc .btc15-bet { border-radius:999px !important; font-size:1.15rem !important; padding:16px 10px !important; }
 #view-btc .k15-mults { display:flex; gap:8px; margin-top:5px; }
 #view-btc .k15-mults span { flex:1; text-align:center; color:#9aa0b4; font-weight:700; font-size:.95rem; }
@@ -4538,12 +4545,73 @@
           }
           if (html !== hzLastHtml) { grid.innerHTML = html; hzLastHtml = html; }
         }
+        var fomoLastTxt = '';
+        function fomoRender() {
+          var mainEl = $('btc15FomoMain'); if (!mainEl) return;
+          var fillEl = $('btc15FomoFill'), subEl = $('btc15FomoSub');
+          var r = compute();
+          if (!r || price === null) { mainEl.textContent = '···'; return; }
+          var now = Date.now();
+          var pts = [];
+          for (var i = ticks.length - 1; i >= 0; i--) { if (ticks[i].t < now - 180000) break; pts.push(ticks[i]); }
+          pts.reverse();
+          var num = 0, den = 0;
+          function addC(w, v) { if (v !== null && v !== undefined && isFinite(v)) { num += w * Math.max(0, Math.min(1, v)); den += w; } }
+          var chase = null, driftSign = 0;
+          if (pts.length >= 30) {
+            var T = (pts[pts.length - 1].t - pts[0].t) / 1000;
+            if (T >= 30 && pts[0].p > 0) {
+              var mu = Math.log(pts[pts.length - 1].p / pts[0].p) / T;
+              var acc = 0;
+              for (var j = 1; j < pts.length; j++) {
+                var dt = (pts[j].t - pts[j - 1].t) / 1000;
+                if (dt <= 0 || pts[j - 1].p <= 0) continue;
+                var lr = Math.log(pts[j].p / pts[j - 1].p) - mu * dt;
+                acc += lr * lr;
+              }
+              var sg = Math.sqrt(acc / T);
+              if (isFinite(mu) && isFinite(sg) && sg > 1e-9) {
+                var zD = mu * Math.sqrt(180) / sg;
+                chase = Math.abs(2 * Phi(zD) - 1);
+                driftSign = mu >= 0 ? 1 : -1;
+                if (r.sd > 0) addC(0.10, ((sg * Math.sqrt(60)) / r.sd - 0.8) / 1.2);
+              }
+            }
+          }
+          addC(0.30, chase);
+          addC(0.25, (r.rsi === null || r.rsi === undefined) ? null : Math.abs(r.rsi - 50) / 30);
+          addC(0.20, (typeof r.anFlow === 'number') ? Math.abs(r.anFlow) : null);
+          var elMin = Math.max(0.5, 15 - r.tRemSec / 60);
+          var zMove = (r.sd > 0 && r.openRef > 0) ? Math.abs(Math.log(price / r.openRef)) / (r.sd * Math.sqrt(elMin)) : null;
+          addC(0.15, zMove === null ? null : zMove / 2);
+          if (den <= 0) { mainEl.textContent = '···'; return; }
+          var score = Math.round(100 * num / den);
+          var sDir = 0, wDir = 0;
+          if (hzWinP !== null && isFinite(hzWinP) && now - hzWinAt < 45000) { sDir += 0.45 * (2 * hzWinP - 1); wDir += 0.45; }
+          if (hzEliteP !== null && isFinite(hzEliteP) && now - hzEliteAt < 45000) { sDir += 0.35 * (2 * hzEliteP - 1); wDir += 0.35; }
+          if (driftSign !== 0 && chase !== null) { sDir += 0.20 * driftSign * chase; wDir += 0.20; }
+          var dirUp = wDir > 0 ? (sDir / wDir) >= 0 : (price >= r.openRef);
+          var lvl, col, sub;
+          if (score >= 75) { lvl = 'FOMO EXTREMO 🚀'; col = '#ef4444'; sub = dirUp ? 'Todos persiguiendo la SUBIDA — entrar aquí es pagar el techo: ojo con el volteo 🔴' : 'PÁNICO DE VENTA 😱 — todos saliendo a la vez: ojo con el rebote 🟢'; }
+          else if (score >= 50) { lvl = 'FOMO 🔥'; col = '#f97316'; sub = dirUp ? 'La gente está entrando con prisa a la SUBIDA — el impulso manda, pero no persigas tarde' : 'La gente está saliendo con prisa — venta apurada, el impulso manda pa\u2019 BAJA'; }
+          else if (score >= 25) { lvl = 'CALENTANDO 🌡'; col = '#f5c542'; sub = 'Flujo normal — todavía no hay prisa en el mercado'; }
+          else { lvl = 'FRÍO 🧊'; col = '#38bdf8'; sub = 'Mercado frío — nadie está persiguiendo, sin FOMO'; }
+          var txt = lvl + ' · ' + (dirUp ? 'COMPRA ▲' : 'VENTA ▼') + ' · ' + score;
+          if (txt !== fomoLastTxt) {
+            fomoLastTxt = txt;
+            mainEl.textContent = txt;
+            mainEl.style.color = col;
+            if (subEl) subEl.textContent = sub;
+          }
+          if (fillEl) { fillEl.style.width = score + '%'; fillEl.style.background = col; }
+        }
         function render() {
           eliteRender();
           if (document.hidden) return;
           var secB = $('view-btc');
           if (secB && secB.offsetParent === null) return;
           hzStripRender();
+          fomoRender();
           var r = compute();
           gradeBets(); renderSim(r);
           var vEl = $('btc15Verdict'), pEl = $('btc15Prob'), bEl = $('btc15Badge');
@@ -17540,7 +17608,7 @@
   /* ===== Versión del panel (v3): si el servidor tiene una versión mayor,
      la página se recarga sola — una pestaña vieja nunca se queda jugando
      con el código anterior. El sessionStorage evita ciclos de recarga. ===== */
-  var PANEL_VER = 59;
+  var PANEL_VER = 60;
   function panelCheckVersion() {
     try {
       fetch('panel_version.json?ts=' + Date.now(), { cache: 'no-store' })
