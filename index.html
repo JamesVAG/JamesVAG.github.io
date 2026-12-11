@@ -17616,7 +17616,7 @@
   /* ===== Versión del panel (v3): si el servidor tiene una versión mayor,
      la página se recarga sola — una pestaña vieja nunca se queda jugando
      con el código anterior. El sessionStorage evita ciclos de recarga. ===== */
-  var PANEL_VER = 62;
+  var PANEL_VER = 63;
   function panelCheckVersion() {
     try {
       fetch('panel_version.json?ts=' + Date.now(), { cache: 'no-store' })
@@ -18200,7 +18200,7 @@
   var GEO_MAP_STYLES = {
     /* Español: CARTO Voyager, mapa limpio y legible con los nombres en el
        idioma del lugar (en países hispanos, en español), retina. */
-    calles: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', opts: { maxZoom: 20, subdomains: 'abcd', detectRetina: true, attribution: '© OpenStreetMap © CARTO' } },
+    calles: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', opts: { maxZoom: 19, attribution: 'Esri, HERE, Garmin, © OpenStreetMap' } },
     /* Satélite con nombres encima pa' no perderse. */
     satelite: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', opts: { maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' },
       overlay: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', opts: { maxZoom: 20, subdomains: 'abcd', detectRetina: true, attribution: '© OpenStreetMap © CARTO' } } },
