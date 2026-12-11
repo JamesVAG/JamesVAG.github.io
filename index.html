@@ -17199,6 +17199,14 @@
 /* ===== MAPAZO v3: minimapa rediseñado · pines propios · animaciones · zoom ===== */
 #gameHost #geoMapWrap, #geoHost #geoMapWrap { border-radius: 20px; border: 2px solid rgba(245,197,66,.92); box-shadow: 0 12px 32px rgba(0,0,0,.68), 0 0 0 4px rgba(245,197,66,.13), inset 0 0 0 1px rgba(0,0,0,.45); transition: width .45s cubic-bezier(.25,.9,.3,1.12), height .45s cubic-bezier(.25,.9,.3,1.12), border-radius .45s ease; }
 #gameHost #geoMapWrap.big, #geoHost #geoMapWrap.big { border-radius: 24px; }
+/* ===== MAPAZO v61: minimapa visible estilo Free Fire (arriba izquierda) ===== */
+#gameHost .geo-mapbox, #geoHost .geo-mapbox { right: auto; left: 10px; bottom: auto; top: 118px; width: 178px; z-index: 1410; }
+#gameHost #geoMapWrap, #geoHost #geoMapWrap { height: 158px; }
+#gameHost #geoMapWrap::before, #geoHost #geoMapWrap::before { content: "🧭 N"; position: absolute; top: 6px; left: 6px; z-index: 1150; background: rgba(13,13,22,.85); color: #f5c542; border: 1px solid rgba(245,197,66,.65); border-radius: 999px; padding: 3px 8px; font-size: 12px; font-weight: 900; pointer-events: none; }
+#gameHost #geoMapWrap.big::before, #geoHost #geoMapWrap.big::before { display: none; }
+#gameHost .geo-zoom, #geoHost .geo-zoom { left: auto; right: 10px; }
+@media (max-width: 640px) { #gameHost .geo-mapbox, #geoHost .geo-mapbox { width: 168px; top: 118px; } #gameHost #geoMapWrap, #geoHost #geoMapWrap { height: 150px; } }
+
 #gameHost #geoMap, #geoHost #geoMap { background: #e9e5db; }
 #gameHost .geo-maptag, #geoHost .geo-maptag { background: linear-gradient(transparent, rgba(12,9,3,.88)); color: #f5c542; letter-spacing: .4px; padding: 12px 2px 5px; }
 #gameHost .geo-shrink, #geoHost .geo-shrink { background: rgba(22,17,4,.9); color: #f5c542; border-color: rgba(245,197,66,.65); }
@@ -17608,7 +17616,7 @@
   /* ===== Versión del panel (v3): si el servidor tiene una versión mayor,
      la página se recarga sola — una pestaña vieja nunca se queda jugando
      con el código anterior. El sessionStorage evita ciclos de recarga. ===== */
-  var PANEL_VER = 60;
+  var PANEL_VER = 62;
   function panelCheckVersion() {
     try {
       fetch('panel_version.json?ts=' + Date.now(), { cache: 'no-store' })
@@ -18190,8 +18198,12 @@
      ('mapazo_mapstyle') y TODOS los mapas del juego (minimapa y el grande
      de la revelación son el mismo elemento) salen de geoTileLayer(). */
   var GEO_MAP_STYLES = {
-    calles: { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', opts: { maxZoom: 19, attribution: '© OpenStreetMap' } },
-    satelite: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', opts: { maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' } },
+    /* Español: CARTO Voyager, mapa limpio y legible con los nombres en el
+       idioma del lugar (en países hispanos, en español), retina. */
+    calles: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', opts: { maxZoom: 20, subdomains: 'abcd', detectRetina: true, attribution: '© OpenStreetMap © CARTO' } },
+    /* Satélite con nombres encima pa' no perderse. */
+    satelite: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', opts: { maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' },
+      overlay: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', opts: { maxZoom: 20, subdomains: 'abcd', detectRetina: true, attribution: '© OpenStreetMap © CARTO' } } },
     topo: { url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', opts: { maxZoom: 17, subdomains: 'abc', attribution: '© OpenStreetMap, SRTM · OpenTopoMap (CC-BY-SA)' } }
   };
   function geoMapStyleKey() {
@@ -18201,7 +18213,9 @@
   }
   function geoTileLayer() {
     var st = GEO_MAP_STYLES[geoMapStyleKey()];
-    return L.tileLayer(st.url, st.opts);
+    var base = L.tileLayer(st.url, st.opts);
+    if (st.overlay) return L.layerGroup([base, L.tileLayer(st.overlay.url, st.overlay.opts)]);
+    return base;
   }
 
   /* Busca las imágenes del bbox (limit=100) y las agrupa por sequence,
@@ -18624,7 +18638,7 @@
       '<button class="geo-swap" id="geoSwap" type="button" disabled>🔄 Otra foto</button>' +
       '<div class="geo-walk"><button class="geo-walkbtn" id="geoPrev" type="button" disabled>⬅️ Atrás</button><span class="geo-step" id="geoStep"></span><button class="geo-walkbtn gold" id="geoNext" type="button" disabled>🚶 Avanzar ➡️</button></div>' +
       '<div class="geo-hint" id="geoHint">Toca el minimapa 🗺️ pa\' agrandarlo y poner tu pin 📍</div>' +
-      '<div class="geo-mapbox"><div id="geoMapWrap"><div id="geoMap"></div><div class="geo-maptag">🗺️ Toca pa\' agrandar</div><button class="geo-shrink" id="geoShrink" type="button">🔽 Encoger</button><div class="geo-mapstyles" id="geoMapStyles"><button class="geo-msbtn" data-ms="calles" type="button">🗺️ Calles</button><button class="geo-msbtn" data-ms="satelite" type="button">🛰️ Satélite</button><button class="geo-msbtn" data-ms="topo" type="button">⛰️ Topo</button></div></div>' +
+      '<div class="geo-mapbox"><div id="geoMapWrap"><div id="geoMap"></div><div class="geo-maptag">🗺️ MINIMAPA · toca pa\' agrandar</div><button class="geo-shrink" id="geoShrink" type="button">🔽 Encoger</button><div class="geo-mapstyles" id="geoMapStyles"><button class="geo-msbtn" data-ms="calles" type="button">🇪🇸 Español</button><button class="geo-msbtn" data-ms="satelite" type="button">🛰️ Satélite</button><button class="geo-msbtn" data-ms="topo" type="button">⛰️ Topo</button></div></div>' +
       '<button class="g-btn gold" id="geoGuess" disabled>✅ Adivinar</button></div>' +
       '<div class="geo-panel" id="geoPanel" style="display:none"><div class="g-msg" id="geoResult"></div></div>' +
       '</div>'
